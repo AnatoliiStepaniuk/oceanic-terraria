@@ -309,6 +309,7 @@
 const T = 32, W = 72, H = 44;
 const DEEP = 0, SHALLOW = 1, SAND = 2, GRASS = 3;
 const NEED_WOOD = 4, NEED_FIBER = 2, NEED_CLOTH = 3;
+const NEED_BRIDGE_WOOD = 5, NEED_HOUSE_WOOD = 4;
 const ISLANDS = [
   { id: 1, cx: 17, cy: 22, rx: 10.5, ry: 8, s1: 0.9, s2: 2.1, grass: 0.62 },
   { id: 3, cx: 34, cy: 12, rx: 2.6, ry: 2, s1: 0.2, s2: 1.0, grass: 0.3 },
@@ -325,7 +326,7 @@ const rand=(a,b)=>a+Math.random()*(b-a);
 // ---------- world ----------
 const tiles=new Uint8Array(W*H),isl=new Uint8Array(W*H),dist=new Float32Array(W*H),obst=new Uint8Array(W*H),seen=new Uint8Array(W*H);
 const palms=[],rocks=[],fish=[],floats=[],drops=[];
-let site,spawn,axe,spring;
+let site,spawn,axe,spring,bridgeSite,bridgeFar,houseSite,islandBridgeSeg;
 
 function genWorld(){
   const rng=mulberry32(20260904);
@@ -385,16 +386,52 @@ function genWorld(){
      if(score>bsc){bsc=score;bx=x;by=y;}
    }
    spring={tx:bx,ty:by,px:bx*T+16,py:by*T+16};obst[by*W+bx]=1;}
+  // bridge build-spot: island-1 shore tile closest to the nearest other island (id 3)
+  {let bx=null,by=null,bd=Infinity;
+   for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+     const i=y*W+x;if(isl[i]!==1||tiles[i]<SAND||obst[i])continue;
+     if(Math.hypot(x-site.tx,y-site.ty)<6)continue; // stay well clear of the raft build-site
+     const shore=(x>0&&tiles[i-1]<SAND)||(x<W-1&&tiles[i+1]<SAND)||(y>0&&tiles[i-W]<SAND)||(y<H-1&&tiles[i+W]<SAND);
+     if(!shore)continue;
+     const d=Math.hypot(x-34,y-12);
+     if(d<bd){bd=d;bx=x;by=y;}
+   }
+   if(bx==null){bx=17;by=13;}
+   bridgeSite={tx:bx,ty:by,px:bx*T+16,py:by*T+16};
+   let fx=34,fy=12,fd=Infinity;
+   for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+     const i=y*W+x;if(isl[i]!==3||tiles[i]<SAND)continue;
+     const shore=(x>0&&tiles[i-1]<SAND)||(x<W-1&&tiles[i+1]<SAND)||(y>0&&tiles[i-W]<SAND)||(y<H-1&&tiles[i+W]<SAND);
+     if(!shore)continue;
+     const d=Math.hypot(x-bx,y-by);
+     if(d<fd){fd=d;fx=x;fy=y;}
+   }
+   bridgeFar={tx:fx,ty:fy,px:fx*T+16,py:fy*T+16};
+   islandBridgeSeg={x1:bridgeSite.px,y1:bridgeSite.py,x2:bridgeFar.px,y2:bridgeFar.py,w:40};}
+  // house build-spot: a short walk inland from the raft camp
+  {let hx=null,hy=null,hsc=-Infinity;
+   for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+     const i=y*W+x;if(isl[i]!==1||tiles[i]<SAND||obst[i])continue;
+     const dSite=Math.hypot(x-site.tx,y-site.ty);
+     if(dSite<2.4||dSite>5)continue;
+     if(Math.hypot(x-17,y-22)<3||Math.hypot(x-axe.tx,y-axe.ty)<2||Math.hypot(x-spring.tx,y-spring.ty)<2)continue;
+     const score=-dSite;
+     if(score>hsc){hsc=score;hx=x;hy=y;}
+   }
+   if(hx==null){hx=site.tx;hy=site.ty-3;}
+   houseSite={tx:hx,ty:hy,px:hx*T+16,py:hy*T+16};}
   fish.length=0;let guard=0;
   while(fish.length<14&&guard++<4000){const x=Math.floor(rng()*50),y=Math.floor(rng()*H);if(tiles[y*W+x]===DEEP)fish.push({cx:x*T+16,cy:y*T+16,a:rng()*6.28,r:20+rng()*40,sp:.4+rng()*.6,col:['#ffb347','#ff6b6b','#f9f871','#7ee8fa'][fish.length%4]});}
 }
 
 // ---------- state ----------
-const player={x:0,y:0,dir:'down',moving:false,anim:0,hunger:100,thirst:100,hurt:0,mtx:null,mty:null,taskPalm:null,taskDrop:null,taskSite:false,taskAxe:false,taskDrink:false,taskAction:null};
+const player={x:0,y:0,dir:'down',moving:false,anim:0,hunger:100,thirst:100,hurt:0,mtx:null,mty:null,taskPalm:null,taskDrop:null,taskSite:false,taskBridge:false,taskHouse:false,taskAxe:false,taskDrink:false,taskAction:null};
 const marker={x:0,y:0,t:9,kind:'go'};
 const inv={wood:0,fiber:0,axe:0};
 const invested={wood:0,fiber:0};
-const st={running:false,over:false,time:0,ate:0,drank:0,cloth:0,raft:0,raftTarget:0,hammer:0,won:false,toastT:0,toastMsg:'',questIdx:0,actCd:0,hasAxe:false,scene:'island',seaProg:0,seaInv:0,seaWon:false,coco:0,euVisited:0,euWon:false,euSeen:{},parts:0,planets:0,planetsSeen:{},spaceWon:false,hasSword:false,snakesKilled:0,saWon:false,matchYou:0,matchEng:0,saDone:{},roos:0};
+const investedBridge={wood:0};
+const investedHouse={wood:0};
+const st={running:false,over:false,time:0,ate:0,drank:0,cloth:0,raft:0,raftTarget:0,hammer:0,won:false,toastT:0,toastMsg:'',questIdx:0,actCd:0,hasAxe:false,scene:'island',seaProg:0,seaInv:0,seaWon:false,coco:0,euVisited:0,euWon:false,euSeen:{},parts:0,planets:0,planetsSeen:{},spaceWon:false,hasSword:false,snakesKilled:0,saWon:false,matchYou:0,matchEng:0,saDone:{},roos:0,bridge:0,bridgeTarget:0,bridgeReadyShown:false,house:0,houseTarget:0,houseReadyShown:false};
 const keys={};
 const SEA={w:1600,startX:800,startY:3500,shoreY:320};
 const sharks=[],seaFish=[],wakes=[],seaCoco=[];
@@ -555,6 +592,8 @@ const QUESTS=[
   {title:'Знайди сокиру',done:()=>st.hasAxe,hint:()=>'Сокира 🪓 десь захована на острові. Погуляй і знайди її — без неї пальму не зрубати.'},
   {title:'Збери дерево і мотузку',done:()=>invested.wood+inv.wood>=NEED_WOOD&&invested.fiber+inv.fiber>=NEED_FIBER,hint:()=>`Тапни пальму → «Зрубати». Візьми дерево ${Math.min(NEED_WOOD,invested.wood+inv.wood)}/${NEED_WOOD}, а з листя (коли одягнений) скрути мотузку ${Math.min(NEED_FIBER,invested.fiber+inv.fiber)}/${NEED_FIBER}.`},
   {title:'Побудуй пліт',done:()=>st.raft>=100,hint:()=>`Тапни місце плоту на східному березі ⚓ — сам добудує. Зараз ${Math.round(st.raft)} %.`},
+  {title:'🌉 Міст на інший острів',done:()=>st.bridge>=100,hint:()=>`Неси дерево 🪵 до мосту на дальньому березі (${Math.max(0,NEED_BRIDGE_WOOD-investedBridge.wood)} ще треба). Зараз ${Math.round(st.bridge)} %.`},
+  {title:'🏠 Будиночок',done:()=>st.house>=100,hint:()=>`Неси дерево 🪵 до місця будиночка біля табору (${Math.max(0,NEED_HOUSE_WOOD-investedHouse.wood)} ще треба). Зараз ${Math.round(st.house)} %.`},
 ];
 
 // ---------- canvas ----------
@@ -653,7 +692,9 @@ function updateUI(){
   else if(player.hunger<35)h='Живіт бурчить 🍔 — тряси пальму по кокоси';
   else if(!dressed())h='Тапни пальму 🌴 → зірвати листок';
   else if(!st.hasAxe&&st.questIdx===2)h='Сокира десь захована 🪓';
-  else if(st.questIdx>=4)h='Тапни місце плоту ⚓';
+  else if(st.questIdx===4)h='Тапни місце плоту ⚓';
+  else if(st.questIdx===5)h='Неси дерево 🪵 до мосту 🌉';
+  else if(st.questIdx===6)h='Неси дерево 🪵 до будиночка 🏠';
   else h='Тапни, куди йти';
   if(ui.hint!==h){ui.hint=h;hintEl.innerHTML=h;hintEl.classList.toggle('toast',st.toastT>0);}
 }
@@ -661,9 +702,9 @@ function toast(msg,t=3){st.toastMsg=msg;st.toastT=t;}
 
 // ---------- gameplay ----------
 function tileAt(px,py){const tx=Math.floor(px/T),ty=Math.floor(py/T);if(tx<0||ty<0||tx>=W||ty>=H)return -1;return tiles[ty*W+tx];}
-function blockedAt(px,py){const tx=Math.floor(px/T),ty=Math.floor(py/T);if(tx<0||ty<0||tx>=W||ty>=H)return true;const i=ty*W+tx;return tiles[i]<=SHALLOW||obst[i]===1;}
+function blockedAt(px,py){const tx=Math.floor(px/T),ty=Math.floor(py/T);if(tx<0||ty<0||tx>=W||ty>=H)return true;const i=ty*W+tx;if(tiles[i]<=SHALLOW||obst[i]===1)return !(st.bridge>=100&&inBridge(px,py,islandBridgeSeg));return false;}
 function canStand(x,y){const r=8;return !(blockedAt(x-r,y-3)||blockedAt(x+r,y-3)||blockedAt(x-r,y+7)||blockedAt(x+r,y+7));}
-function clearTask(){player.mtx=player.mty=null;player.taskPalm=null;player.taskDrop=null;player.taskSite=false;player.taskAxe=false;player.taskDrink=false;player.taskAction=null;}
+function clearTask(){player.mtx=player.mty=null;player.taskPalm=null;player.taskDrop=null;player.taskSite=false;player.taskBridge=false;player.taskHouse=false;player.taskAxe=false;player.taskDrink=false;player.taskAction=null;}
 function spawnDrop(kind,x,y){
   // scatter around the base in a ring (far enough not to overlap the tree tap-zone), on standable ground
   for(let tries=0;tries<18;tries++){const ang=rand(0,Math.PI*2),r=rand(20,36);const ox=x+Math.cos(ang)*r,oy=y+10+Math.sin(ang)*r*0.55;if(canStand(ox,oy)){drops.push({kind,x:ox,y:oy,born:st.time});return;}}
@@ -694,6 +735,18 @@ function tryBuild(){
   else{const nw=NEED_WOOD-invested.wood,nf=NEED_FIBER-invested.fiber;if(nw||nf)toast(`Ще треба: ${nw?`дерево ×${nw}`:''}${nw&&nf?', ':''}${nf?`мотузка ×${nf}`:''}`,2.6);clearTask();sfx('nope');return;}
   st.hammer=.5;sfx('hammer');floats.push({x:site.px,y:site.py-30,s:`🔨 ${st.raftTarget} %`,t:0});
 }
+function tryBuildBridge(){
+  if(st.hammer>0)return;
+  if(inv.wood>0&&investedBridge.wood<NEED_BRIDGE_WOOD){inv.wood--;investedBridge.wood++;st.bridgeTarget+=20;}
+  else{const nw=NEED_BRIDGE_WOOD-investedBridge.wood;if(nw)toast(`Ще треба дерево ×${nw} 🪵`,2.6);clearTask();sfx('nope');return;}
+  st.hammer=.5;sfx('hammer');floats.push({x:bridgeSite.px,y:bridgeSite.py-30,s:`🔨 ${st.bridgeTarget} %`,t:0});
+}
+function tryBuildHouse(){
+  if(st.hammer>0)return;
+  if(inv.wood>0&&investedHouse.wood<NEED_HOUSE_WOOD){inv.wood--;investedHouse.wood++;st.houseTarget+=25;}
+  else{const nw=NEED_HOUSE_WOOD-investedHouse.wood;if(nw)toast(`Ще треба дерево ×${nw} 🪵`,2.6);clearTask();sfx('nope');return;}
+  st.hammer=.5;sfx('hammer');floats.push({x:houseSite.px,y:houseSite.py-30,s:`🔨 ${st.houseTarget} %`,t:0});
+}
 function useDrop(d){
   if(d.kind==='coconut')eatCoconut();
   else if(d.kind==='banana')eatFruit('🍌');
@@ -712,7 +765,8 @@ function die(cause){
 function reset(){
   Object.assign(player,{x:spawn.x,y:spawn.y,dir:'down',hunger:100,thirst:100,hurt:0,anim:0});clearTask();
   Object.assign(inv,{wood:0,fiber:0,axe:0});Object.assign(invested,{wood:0,fiber:0});
-  Object.assign(st,{running:true,over:false,time:0,ate:0,drank:0,cloth:0,raft:0,raftTarget:0,hammer:0,won:false,toastT:0,questIdx:0,actCd:0,hasAxe:false,scene:'island',seaProg:0,seaInv:0,seaWon:false,raftReadyShown:false});
+  Object.assign(investedBridge,{wood:0});Object.assign(investedHouse,{wood:0});
+  Object.assign(st,{running:true,over:false,time:0,ate:0,drank:0,cloth:0,raft:0,raftTarget:0,hammer:0,won:false,toastT:0,questIdx:0,actCd:0,hasAxe:false,scene:'island',seaProg:0,seaInv:0,seaWon:false,raftReadyShown:false,bridge:0,bridgeTarget:0,bridgeReadyShown:false,house:0,houseTarget:0,houseReadyShown:false});
   for(const p of palms){p.alive=true;p.hits=0;p.regrow=0;p.shake=0;}
   if(axe)axe.taken=false;drops.length=0;floats.length=0;seen.fill(0);ui.quest='';ui.hint='';marker.t=9;freeCam=false;focus.x=spawn.x;focus.y=spawn.y;
   $('start').hidden=true;$('win').hidden=true;$('dead').hidden=true;$('menu').hidden=true;const fr=$('france');if(fr)fr.hidden=true;
@@ -760,6 +814,12 @@ function update(dt){
   }else if(player.taskSite){
     if(st.raft>=100)clearTask();
     else if(Math.hypot(site.px-player.x,site.py-player.y)<58){player.mtx=player.mty=null;tryBuild();}
+  }else if(player.taskBridge){
+    if(st.bridge>=100)clearTask();
+    else if(Math.hypot(bridgeSite.px-player.x,bridgeSite.py-player.y)<58){player.mtx=player.mty=null;tryBuildBridge();}
+  }else if(player.taskHouse){
+    if(st.house>=100)clearTask();
+    else if(Math.hypot(houseSite.px-player.x,houseSite.py-player.y)<58){player.mtx=player.mty=null;tryBuildHouse();}
   }else if(player.taskDrink&&spring){
     if(Math.hypot(spring.px-player.x,spring.py-player.y)<48){player.mtx=player.mty=null;drink();clearTask();}
   }
@@ -774,6 +834,12 @@ function update(dt){
   // world anim
   for(const p of palms){if(p.shake>0)p.shake=Math.max(0,p.shake-dt*4);if(!p.alive){p.regrow-=dt;if(p.regrow<=0){p.alive=true;p.hits=0;}}}
   if(st.raft<st.raftTarget)st.raft=Math.min(st.raftTarget,st.raft+dt*45);
+  if(st.raft>=100){
+    if(st.bridge<st.bridgeTarget)st.bridge=Math.min(st.bridgeTarget,st.bridge+dt*45);
+    if(st.house<st.houseTarget)st.house=Math.min(st.houseTarget,st.house+dt*45);
+    if(st.bridge>=100&&!st.bridgeReadyShown){st.bridgeReadyShown=true;sfx('win');toast('Міст готовий! 🌉 Тепер можна перейти на інший острів',4.5);}
+    if(st.house>=100&&!st.houseReadyShown){st.houseReadyShown=true;sfx('win');toast('Будиночок готовий! 🏠',4);}
+  }
   if(st.hammer>0)st.hammer-=dt;
   if(st.raft>=100&&!st.raftReadyShown){st.raftReadyShown=true;sfx('win');toast('Пліт готовий! ⛵ Тапни пліт, щоб попливти — або виживай на острові скільки хочеш 🌴',5);}
   for(const f of fish)f.a+=f.sp*dt;
@@ -807,7 +873,12 @@ function drawWorld(now){
   }
   for(const f of fish){const fx=f.cx+Math.cos(f.a)*f.r,fy=f.cy+Math.sin(f.a)*f.r*.5;if(fx<cam.x-20||fx>cam.x+vwz+20||fy<cam.y-20||fy>cam.y+vhz+20)continue;if(tileAt(fx,fy)!==DEEP)continue;const dirx=-Math.sin(f.a)>=0?1:-1;ctx.fillStyle=f.col;ctx.globalAlpha=.8;ctx.beginPath();ctx.ellipse(fx,fy,6,3,0,0,Math.PI*2);ctx.fill();ctx.beginPath();ctx.moveTo(fx-dirx*5,fy);ctx.lineTo(fx-dirx*10,fy-3);ctx.lineTo(fx-dirx*10,fy+3);ctx.closePath();ctx.fill();ctx.globalAlpha=1;}
   drawSite(tsec);
-  const tp=player.taskPalm?{x:player.taskPalm.px,y:player.taskPalm.py}:player.taskSite?{x:site.px,y:site.py}:player.taskDrop?{x:player.taskDrop.x,y:player.taskDrop.y}:(player.mtx!=null?{x:player.mtx,y:player.mty}:null);
+  if(st.raft>=100){
+    if(st.bridge>=100)drawPlankBridge(islandBridgeSeg);
+    drawBridgeSite(tsec);
+    drawHouseSite(tsec);
+  }
+  const tp=player.taskPalm?{x:player.taskPalm.px,y:player.taskPalm.py}:player.taskSite?{x:site.px,y:site.py}:player.taskBridge?{x:bridgeSite.px,y:bridgeSite.py}:player.taskHouse?{x:houseSite.px,y:houseSite.py}:player.taskDrop?{x:player.taskDrop.x,y:player.taskDrop.y}:(player.mtx!=null?{x:player.mtx,y:player.mty}:null);
   if(tp){const pulse=4+Math.sin(tsec*6)*2;ctx.strokeStyle='rgba(245,236,214,.75)';ctx.lineWidth=2;ctx.beginPath();ctx.arc(tp.x,tp.y,9+pulse,0,Math.PI*2);ctx.stroke();ctx.fillStyle='rgba(245,236,214,.55)';ctx.beginPath();ctx.arc(tp.x,tp.y,2.5,0,Math.PI*2);ctx.fill();}
   if(marker.t<0.6){const a=1-marker.t/0.6,rr=8+marker.t*30;const c=marker.kind==='chop'?'126,217,87':marker.kind==='build'?'255,154,60':'245,236,214';ctx.strokeStyle=`rgba(${c},${a})`;ctx.lineWidth=3;ctx.beginPath();ctx.arc(marker.x,marker.y,rr,0,Math.PI*2);ctx.stroke();}
   const ents=[];
@@ -846,6 +917,33 @@ function drawRock(r){const bx=r.px,by=r.py,w=r.w;ctx.fillStyle='rgba(0,0,0,.18)'
 function drawSpring(tsec){const x=spring.px,y=spring.py,o=Math.sin(tsec*2)*2;ctx.fillStyle='rgba(0,0,0,.14)';ctx.beginPath();ctx.ellipse(x,y+5,19,8,0,0,Math.PI*2);ctx.fill();ctx.fillStyle='#2f8f6f';ctx.beginPath();ctx.ellipse(x,y,18,9,0,0,Math.PI*2);ctx.fill();ctx.fillStyle='#37c0e8';ctx.beginPath();ctx.ellipse(x,y,14,6.5,0,0,Math.PI*2);ctx.fill();ctx.fillStyle='rgba(255,255,255,.55)';ctx.fillRect(x-9+o,y-2,6,1);ctx.fillRect(x+3-o,y+2,5,1);ctx.fillStyle='#2e8b3a';ctx.fillRect(x-16,y-9,2,8);ctx.fillRect(x-13,y-7,2,6);ctx.fillRect(x+15,y-8,2,7);}
 function drawAxe(tsec){const x=axe.px,y=axe.py,b=Math.sin(tsec*3)*1;ctx.fillStyle='rgba(0,0,0,.18)';ctx.beginPath();ctx.ellipse(x,y+3,9,4,0,0,Math.PI*2);ctx.fill();ctx.save();ctx.translate(x,y-6+b);ctx.rotate(-0.5);ctx.fillStyle='#8a5a2b';ctx.fillRect(-1.5,-2,3,16);ctx.fillStyle='#c2c8ce';ctx.beginPath();ctx.moveTo(-1,-10);ctx.lineTo(7,-12);ctx.lineTo(8,-4);ctx.lineTo(-1,-6);ctx.closePath();ctx.fill();ctx.fillStyle='#eef2f5';ctx.fillRect(4,-11,3,2);ctx.restore();const s=(Math.sin(tsec*4)+1)/2;ctx.fillStyle=`rgba(255,240,150,${.35+s*.5})`;ctx.fillRect(x+5,y-20,4,1);ctx.fillRect(x+6,y-21,2,3);}
 function drawSite(tsec){const x=site.px-22,y=site.py-16;ctx.fillStyle='rgba(120,90,40,.18)';ctx.fillRect(x-4,y-4,52,40);ctx.strokeStyle=st.raft>=100?'#7ed957':'#a8894a';ctx.lineWidth=1.5;ctx.setLineDash([4,3]);ctx.strokeRect(x,y,44,32);ctx.setLineDash([]);for(let i=0;i<invested.wood;i++){ctx.fillStyle=i%2?'#8a5a2b':'#a0713f';ctx.fillRect(x+2+i*11,y+2,9,28);ctx.fillStyle='#5e3a18';ctx.fillRect(x+2+i*11,y+2,9,2);}for(let i=0;i<invested.fiber;i++){ctx.fillStyle='#d8b56a';ctx.fillRect(x+1,y+7+i*16,42,3);}if(st.raft>=100){ctx.fillStyle='#8a5a2b';ctx.fillRect(x+20,y-26,3,30);ctx.fillStyle='#f5ecd6';ctx.fillRect(x+23,y-26,16,10);}ctx.font='700 10px Rubik, sans-serif';ctx.textAlign='center';const label=st.raft>=100?'Пліт готовий!':`Пліт ${Math.round(st.raft)} %`;ctx.fillStyle='rgba(15,28,42,.75)';ctx.fillRect(site.px-34,y-22,68,14);ctx.fillStyle='#f5ecd6';ctx.fillText(label,site.px,y-12);}
+function drawBridgeSite(tsec){
+  const x=bridgeSite.px-22,y=bridgeSite.py-16;
+  ctx.fillStyle='rgba(120,90,40,.18)';ctx.fillRect(x-4,y-4,52,40);
+  ctx.strokeStyle=st.bridge>=100?'#7ed957':'#a8894a';ctx.lineWidth=1.5;ctx.setLineDash([4,3]);ctx.strokeRect(x,y,44,32);ctx.setLineDash([]);
+  for(let i=0;i<investedBridge.wood;i++){ctx.fillStyle=i%2?'#8a5a2b':'#a0713f';ctx.fillRect(x+2+i*8,y+2,7,28);ctx.fillStyle='#5e3a18';ctx.fillRect(x+2+i*8,y+2,7,2);}
+  ctx.font='700 10px Rubik, sans-serif';ctx.textAlign='center';
+  const label=st.bridge>=100?'Міст готовий!':`Міст ${Math.round(st.bridge)} %`;
+  ctx.fillStyle='rgba(15,28,42,.75)';ctx.fillRect(bridgeSite.px-34,y-22,68,14);ctx.fillStyle='#f5ecd6';ctx.fillText(label,bridgeSite.px,y-12);
+}
+function drawHouseSite(tsec){
+  if(st.house>=100){
+    const x=houseSite.px,y=houseSite.py;
+    ctx.fillStyle='rgba(0,0,0,.18)';ctx.beginPath();ctx.ellipse(x,y+10,22,6,0,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle='#b98a52';ctx.fillRect(x-18,y-18,36,26);
+    ctx.fillStyle='#8a5a2b';ctx.beginPath();ctx.moveTo(x-22,y-18);ctx.lineTo(x,y-38);ctx.lineTo(x+22,y-18);ctx.closePath();ctx.fill();
+    ctx.fillStyle='#5e3a18';ctx.fillRect(x-5,y-2,10,10);
+    ctx.fillStyle='#37c0e8';ctx.fillRect(x-13,y-12,8,8);ctx.fillRect(x+6,y-12,8,8);
+    ctx.font='700 10px Rubik, sans-serif';ctx.textAlign='center';ctx.fillStyle='rgba(15,28,42,.75)';ctx.fillRect(x-30,y-52,60,14);ctx.fillStyle='#f5ecd6';ctx.fillText('Будиночок 🏠',x,y-42);
+    return;
+  }
+  const x=houseSite.px-22,y=houseSite.py-16;
+  ctx.fillStyle='rgba(120,90,40,.18)';ctx.fillRect(x-4,y-4,52,40);
+  ctx.strokeStyle='#a8894a';ctx.lineWidth=1.5;ctx.setLineDash([4,3]);ctx.strokeRect(x,y,44,32);ctx.setLineDash([]);
+  for(let i=0;i<investedHouse.wood;i++){ctx.fillStyle=i%2?'#8a5a2b':'#a0713f';ctx.fillRect(x+2+i*10,y+2,9,28);ctx.fillStyle='#5e3a18';ctx.fillRect(x+2+i*10,y+2,9,2);}
+  ctx.font='700 10px Rubik, sans-serif';ctx.textAlign='center';
+  ctx.fillStyle='rgba(15,28,42,.75)';ctx.fillRect(houseSite.px-34,y-22,68,14);ctx.fillStyle='#f5ecd6';ctx.fillText(`Будиночок ${Math.round(st.house)} %`,houseSite.px,y-12);
+}
 function drawPlayer(tsec){
   const x=player.x,y=player.y,S=2,on=dressed();
   ctx.fillStyle='rgba(0,0,0,.2)';ctx.beginPath();ctx.ellipse(x,y+8,10,4,0,0,Math.PI*2);ctx.fill();
@@ -877,6 +975,11 @@ function drawMinimap(){
   if(spring&&seen[spring.ty*W+spring.tx]){mm.fillStyle='#37c0e8';mm.fillRect(spring.tx*kx-1,spring.ty*ky-1,3,3);}
   if(axe&&!axe.taken&&seen[axe.ty*W+axe.tx]){mm.fillStyle='#e6ebf0';mm.fillRect(axe.tx*kx-1,axe.ty*ky-1,2,2);}
   mm.fillStyle='#ff9a3c';mm.fillRect(site.tx*kx-1,site.ty*ky-1,3,3);
+  if(st.raft>=100){
+    if(seen[bridgeSite.ty*W+bridgeSite.tx]){mm.fillStyle='#ff9a3c';mm.fillRect(bridgeSite.tx*kx-1,bridgeSite.ty*ky-1,3,3);}
+    if(seen[houseSite.ty*W+houseSite.tx]){mm.fillStyle='#ff9a3c';mm.fillRect(houseSite.tx*kx-1,houseSite.ty*ky-1,3,3);}
+    if(st.bridge>=100){mm.strokeStyle='#c8955a';mm.lineWidth=2;mm.beginPath();mm.moveTo(bridgeSite.tx*kx,bridgeSite.ty*ky);mm.lineTo(bridgeFar.tx*kx,bridgeFar.ty*ky);mm.stroke();}
+  }
   mm.fillStyle='#e5443b';mm.fillRect(player.x/T*kx-2,player.y/T*ky-2,4,4);
   mm.font='700 9px Rubik, sans-serif';mm.fillStyle='#f5ecd6';mm.textAlign='center';mm.fillText('Франція?',62*kx,20*ky+3);
 }
@@ -1991,6 +2094,8 @@ function tapWorld(clientX,clientY){
   else if(spring&&Math.hypot(spring.px-wx,spring.py-wy)<38){player.taskDrink=true;player.mtx=spring.px;player.mty=spring.py+24;marker.x=spring.px;marker.y=spring.py;marker.kind='go';}
   else if(Math.hypot(site.px-wx,site.py-wy)<44&&st.raft<100){player.taskSite=true;player.mtx=site.px;player.mty=site.py+18;marker.x=site.px;marker.y=site.py;marker.kind='build';}
   else if(Math.hypot(site.px-wx,site.py-wy)<44&&st.raft>=100){win();player.mtx=player.mty=null;}
+  else if(st.raft>=100&&st.bridge<100&&Math.hypot(bridgeSite.px-wx,bridgeSite.py-wy)<44){player.taskBridge=true;player.mtx=bridgeSite.px;player.mty=bridgeSite.py+18;marker.x=bridgeSite.px;marker.y=bridgeSite.py;marker.kind='build';}
+  else if(st.raft>=100&&st.house<100&&Math.hypot(houseSite.px-wx,houseSite.py-wy)<44){player.taskHouse=true;player.mtx=houseSite.px;player.mty=houseSite.py+18;marker.x=houseSite.px;marker.y=houseSite.py;marker.kind='build';}
   else{player.mtx=wx;player.mty=wy;marker.x=wx;marker.y=wy;marker.kind='go';}
   marker.t=0;
 }
