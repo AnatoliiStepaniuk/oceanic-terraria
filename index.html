@@ -873,11 +873,9 @@ function drawWorld(now){
   }
   for(const f of fish){const fx=f.cx+Math.cos(f.a)*f.r,fy=f.cy+Math.sin(f.a)*f.r*.5;if(fx<cam.x-20||fx>cam.x+vwz+20||fy<cam.y-20||fy>cam.y+vhz+20)continue;if(tileAt(fx,fy)!==DEEP)continue;const dirx=-Math.sin(f.a)>=0?1:-1;ctx.fillStyle=f.col;ctx.globalAlpha=.8;ctx.beginPath();ctx.ellipse(fx,fy,6,3,0,0,Math.PI*2);ctx.fill();ctx.beginPath();ctx.moveTo(fx-dirx*5,fy);ctx.lineTo(fx-dirx*10,fy-3);ctx.lineTo(fx-dirx*10,fy+3);ctx.closePath();ctx.fill();ctx.globalAlpha=1;}
   drawSite(tsec);
-  if(st.raft>=100){
-    if(st.bridge>=100)drawPlankBridge(islandBridgeSeg);
-    drawBridgeSite(tsec);
-    drawHouseSite(tsec);
-  }
+  if(st.bridge>=100)drawPlankBridge(islandBridgeSeg);
+  drawBridgeSite(tsec);
+  drawHouseSite(tsec);
   const tp=player.taskPalm?{x:player.taskPalm.px,y:player.taskPalm.py}:player.taskSite?{x:site.px,y:site.py}:player.taskBridge?{x:bridgeSite.px,y:bridgeSite.py}:player.taskHouse?{x:houseSite.px,y:houseSite.py}:player.taskDrop?{x:player.taskDrop.x,y:player.taskDrop.y}:(player.mtx!=null?{x:player.mtx,y:player.mty}:null);
   if(tp){const pulse=4+Math.sin(tsec*6)*2;ctx.strokeStyle='rgba(245,236,214,.75)';ctx.lineWidth=2;ctx.beginPath();ctx.arc(tp.x,tp.y,9+pulse,0,Math.PI*2);ctx.stroke();ctx.fillStyle='rgba(245,236,214,.55)';ctx.beginPath();ctx.arc(tp.x,tp.y,2.5,0,Math.PI*2);ctx.fill();}
   if(marker.t<0.6){const a=1-marker.t/0.6,rr=8+marker.t*30;const c=marker.kind==='chop'?'126,217,87':marker.kind==='build'?'255,154,60':'245,236,214';ctx.strokeStyle=`rgba(${c},${a})`;ctx.lineWidth=3;ctx.beginPath();ctx.arc(marker.x,marker.y,rr,0,Math.PI*2);ctx.stroke();}
@@ -918,13 +916,13 @@ function drawSpring(tsec){const x=spring.px,y=spring.py,o=Math.sin(tsec*2)*2;ctx
 function drawAxe(tsec){const x=axe.px,y=axe.py,b=Math.sin(tsec*3)*1;ctx.fillStyle='rgba(0,0,0,.18)';ctx.beginPath();ctx.ellipse(x,y+3,9,4,0,0,Math.PI*2);ctx.fill();ctx.save();ctx.translate(x,y-6+b);ctx.rotate(-0.5);ctx.fillStyle='#8a5a2b';ctx.fillRect(-1.5,-2,3,16);ctx.fillStyle='#c2c8ce';ctx.beginPath();ctx.moveTo(-1,-10);ctx.lineTo(7,-12);ctx.lineTo(8,-4);ctx.lineTo(-1,-6);ctx.closePath();ctx.fill();ctx.fillStyle='#eef2f5';ctx.fillRect(4,-11,3,2);ctx.restore();const s=(Math.sin(tsec*4)+1)/2;ctx.fillStyle=`rgba(255,240,150,${.35+s*.5})`;ctx.fillRect(x+5,y-20,4,1);ctx.fillRect(x+6,y-21,2,3);}
 function drawSite(tsec){const x=site.px-22,y=site.py-16;ctx.fillStyle='rgba(120,90,40,.18)';ctx.fillRect(x-4,y-4,52,40);ctx.strokeStyle=st.raft>=100?'#7ed957':'#a8894a';ctx.lineWidth=1.5;ctx.setLineDash([4,3]);ctx.strokeRect(x,y,44,32);ctx.setLineDash([]);for(let i=0;i<invested.wood;i++){ctx.fillStyle=i%2?'#8a5a2b':'#a0713f';ctx.fillRect(x+2+i*11,y+2,9,28);ctx.fillStyle='#5e3a18';ctx.fillRect(x+2+i*11,y+2,9,2);}for(let i=0;i<invested.fiber;i++){ctx.fillStyle='#d8b56a';ctx.fillRect(x+1,y+7+i*16,42,3);}if(st.raft>=100){ctx.fillStyle='#8a5a2b';ctx.fillRect(x+20,y-26,3,30);ctx.fillStyle='#f5ecd6';ctx.fillRect(x+23,y-26,16,10);}ctx.font='700 10px Rubik, sans-serif';ctx.textAlign='center';const label=st.raft>=100?'Пліт готовий!':`Пліт ${Math.round(st.raft)} %`;ctx.fillStyle='rgba(15,28,42,.75)';ctx.fillRect(site.px-34,y-22,68,14);ctx.fillStyle='#f5ecd6';ctx.fillText(label,site.px,y-12);}
 function drawBridgeSite(tsec){
-  const x=bridgeSite.px-22,y=bridgeSite.py-16;
+  const x=bridgeSite.px-22,y=bridgeSite.py-16,locked=st.raft<100;
   ctx.fillStyle='rgba(120,90,40,.18)';ctx.fillRect(x-4,y-4,52,40);
-  ctx.strokeStyle=st.bridge>=100?'#7ed957':'#a8894a';ctx.lineWidth=1.5;ctx.setLineDash([4,3]);ctx.strokeRect(x,y,44,32);ctx.setLineDash([]);
-  for(let i=0;i<investedBridge.wood;i++){ctx.fillStyle=i%2?'#8a5a2b':'#a0713f';ctx.fillRect(x+2+i*8,y+2,7,28);ctx.fillStyle='#5e3a18';ctx.fillRect(x+2+i*8,y+2,7,2);}
+  ctx.strokeStyle=locked?'#5c6b78':st.bridge>=100?'#7ed957':'#a8894a';ctx.lineWidth=1.5;ctx.setLineDash([4,3]);ctx.strokeRect(x,y,44,32);ctx.setLineDash([]);
+  if(!locked)for(let i=0;i<investedBridge.wood;i++){ctx.fillStyle=i%2?'#8a5a2b':'#a0713f';ctx.fillRect(x+2+i*8,y+2,7,28);ctx.fillStyle='#5e3a18';ctx.fillRect(x+2+i*8,y+2,7,2);}
   ctx.font='700 10px Rubik, sans-serif';ctx.textAlign='center';
-  const label=st.bridge>=100?'Міст готовий!':`Міст ${Math.round(st.bridge)} %`;
-  ctx.fillStyle='rgba(15,28,42,.75)';ctx.fillRect(bridgeSite.px-34,y-22,68,14);ctx.fillStyle='#f5ecd6';ctx.fillText(label,bridgeSite.px,y-12);
+  const label=locked?'🔒 Спочатку пліт':st.bridge>=100?'Міст готовий!':`Міст ${Math.round(st.bridge)} %`;
+  ctx.fillStyle='rgba(15,28,42,.75)';ctx.fillRect(bridgeSite.px-34,y-22,68,14);ctx.fillStyle=locked?'#9fb0bd':'#f5ecd6';ctx.fillText(label,bridgeSite.px,y-12);
 }
 function drawHouseSite(tsec){
   if(st.house>=100){
@@ -937,12 +935,14 @@ function drawHouseSite(tsec){
     ctx.font='700 10px Rubik, sans-serif';ctx.textAlign='center';ctx.fillStyle='rgba(15,28,42,.75)';ctx.fillRect(x-30,y-52,60,14);ctx.fillStyle='#f5ecd6';ctx.fillText('Будиночок 🏠',x,y-42);
     return;
   }
+  const locked=st.raft<100;
   const x=houseSite.px-22,y=houseSite.py-16;
   ctx.fillStyle='rgba(120,90,40,.18)';ctx.fillRect(x-4,y-4,52,40);
-  ctx.strokeStyle='#a8894a';ctx.lineWidth=1.5;ctx.setLineDash([4,3]);ctx.strokeRect(x,y,44,32);ctx.setLineDash([]);
-  for(let i=0;i<investedHouse.wood;i++){ctx.fillStyle=i%2?'#8a5a2b':'#a0713f';ctx.fillRect(x+2+i*10,y+2,9,28);ctx.fillStyle='#5e3a18';ctx.fillRect(x+2+i*10,y+2,9,2);}
+  ctx.strokeStyle=locked?'#5c6b78':'#a8894a';ctx.lineWidth=1.5;ctx.setLineDash([4,3]);ctx.strokeRect(x,y,44,32);ctx.setLineDash([]);
+  if(!locked)for(let i=0;i<investedHouse.wood;i++){ctx.fillStyle=i%2?'#8a5a2b':'#a0713f';ctx.fillRect(x+2+i*10,y+2,9,28);ctx.fillStyle='#5e3a18';ctx.fillRect(x+2+i*10,y+2,9,2);}
   ctx.font='700 10px Rubik, sans-serif';ctx.textAlign='center';
-  ctx.fillStyle='rgba(15,28,42,.75)';ctx.fillRect(houseSite.px-34,y-22,68,14);ctx.fillStyle='#f5ecd6';ctx.fillText(`Будиночок ${Math.round(st.house)} %`,houseSite.px,y-12);
+  const label=locked?'🔒 Спочатку пліт':`Будиночок ${Math.round(st.house)} %`;
+  ctx.fillStyle='rgba(15,28,42,.75)';ctx.fillRect(houseSite.px-34,y-22,68,14);ctx.fillStyle=locked?'#9fb0bd':'#f5ecd6';ctx.fillText(label,houseSite.px,y-12);
 }
 function drawPlayer(tsec){
   const x=player.x,y=player.y,S=2,on=dressed();
@@ -975,11 +975,9 @@ function drawMinimap(){
   if(spring&&seen[spring.ty*W+spring.tx]){mm.fillStyle='#37c0e8';mm.fillRect(spring.tx*kx-1,spring.ty*ky-1,3,3);}
   if(axe&&!axe.taken&&seen[axe.ty*W+axe.tx]){mm.fillStyle='#e6ebf0';mm.fillRect(axe.tx*kx-1,axe.ty*ky-1,2,2);}
   mm.fillStyle='#ff9a3c';mm.fillRect(site.tx*kx-1,site.ty*ky-1,3,3);
-  if(st.raft>=100){
-    if(seen[bridgeSite.ty*W+bridgeSite.tx]){mm.fillStyle='#ff9a3c';mm.fillRect(bridgeSite.tx*kx-1,bridgeSite.ty*ky-1,3,3);}
-    if(seen[houseSite.ty*W+houseSite.tx]){mm.fillStyle='#ff9a3c';mm.fillRect(houseSite.tx*kx-1,houseSite.ty*ky-1,3,3);}
-    if(st.bridge>=100){mm.strokeStyle='#c8955a';mm.lineWidth=2;mm.beginPath();mm.moveTo(bridgeSite.tx*kx,bridgeSite.ty*ky);mm.lineTo(bridgeFar.tx*kx,bridgeFar.ty*ky);mm.stroke();}
-  }
+  if(seen[bridgeSite.ty*W+bridgeSite.tx]){mm.fillStyle=st.raft>=100?'#ff9a3c':'#5c6b78';mm.fillRect(bridgeSite.tx*kx-1,bridgeSite.ty*ky-1,3,3);}
+  if(seen[houseSite.ty*W+houseSite.tx]){mm.fillStyle=st.raft>=100?'#ff9a3c':'#5c6b78';mm.fillRect(houseSite.tx*kx-1,houseSite.ty*ky-1,3,3);}
+  if(st.raft>=100&&st.bridge>=100){mm.strokeStyle='#c8955a';mm.lineWidth=2;mm.beginPath();mm.moveTo(bridgeSite.tx*kx,bridgeSite.ty*ky);mm.lineTo(bridgeFar.tx*kx,bridgeFar.ty*ky);mm.stroke();}
   mm.fillStyle='#e5443b';mm.fillRect(player.x/T*kx-2,player.y/T*ky-2,4,4);
   mm.font='700 9px Rubik, sans-serif';mm.fillStyle='#f5ecd6';mm.textAlign='center';mm.fillText('Франція?',62*kx,20*ky+3);
 }
@@ -2096,6 +2094,7 @@ function tapWorld(clientX,clientY){
   else if(Math.hypot(site.px-wx,site.py-wy)<44&&st.raft>=100){win();player.mtx=player.mty=null;}
   else if(st.raft>=100&&st.bridge<100&&Math.hypot(bridgeSite.px-wx,bridgeSite.py-wy)<44){player.taskBridge=true;player.mtx=bridgeSite.px;player.mty=bridgeSite.py+18;marker.x=bridgeSite.px;marker.y=bridgeSite.py;marker.kind='build';}
   else if(st.raft>=100&&st.house<100&&Math.hypot(houseSite.px-wx,houseSite.py-wy)<44){player.taskHouse=true;player.mtx=houseSite.px;player.mty=houseSite.py+18;marker.x=houseSite.px;marker.y=houseSite.py;marker.kind='build';}
+  else if(st.raft<100&&(Math.hypot(bridgeSite.px-wx,bridgeSite.py-wy)<44||Math.hypot(houseSite.px-wx,houseSite.py-wy)<44)){toast('Спочатку збери пліт! 🛟');player.mtx=wx;player.mty=wy;marker.x=wx;marker.y=wy;marker.kind='go';}
   else{player.mtx=wx;player.mty=wy;marker.x=wx;marker.y=wy;marker.kind='go';}
   marker.t=0;
 }
