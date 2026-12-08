@@ -160,7 +160,7 @@
       <button class="btn" id="anBtn">❄️ 8. Антарктида</button>
       <button class="btn" id="ocBtn">🦘 9. Океанія</button>
     </div>
-    <div class="credit">Правила придумав Костя. Пальма дає 6 листків, 1 деревину і 3 кокоси — як він і сказав.</div>
+    <div class="credit">Правила придумав Костя. Пальма дає 6 листків, 3 дерева і 3 кокоси — як він і сказав.</div>
   </div>
 </div>
 
@@ -723,7 +723,7 @@ function chopOnce(p){
   if(!st.hasAxe){toast('Потрібна сокира 🪓 — вона десь захована',2.2);sfx('nope');clearTask();return;}
   p.hits++;p.shake=1;sfx('hit');
   if(p.hits>=3){p.alive=false;p.hits=0;p.regrow=120;sfx('craft');
-    spawnDrop('wood',p.px,p.py-4);for(let i=0;i<3;i++)spawnDrop('coconut',p.px,p.py-4);for(let i=0;i<6;i++)spawnDrop('leaf',p.px,p.py-4);
+    for(let i=0;i<3;i++)spawnDrop('wood',p.px,p.py-4);for(let i=0;i<3;i++)spawnDrop('coconut',p.px,p.py-4);for(let i=0;i<6;i++)spawnDrop('leaf',p.px,p.py-4);
     floats.push({x:p.px,y:p.py-40,s:'Пальма впала!',t:0});if(player.taskPalm===p)clearTask();}
 }
 function eatCoconut(){if(player.hunger>=100){toast('Ти не голодний',1.2);return;}player.hunger=Math.min(100,player.hunger+35);st.ate++;sfx('eat');floats.push({x:player.x,y:player.y-44,s:'+35 🥥',t:0});}
@@ -2086,7 +2086,7 @@ function tapWorld(clientX,clientY){
     {a:'leaf',label:'Зірвати листок 🍃',sub:'упаде листок',on:true},
     {a:'banana',label:'Зірвати банан 🍌',sub:'смачно, +ситість',on:true},
     {a:'mango',label:'Зірвати манго 🥭',sub:'смачно, +ситість',on:true},
-    {a:'chop',label:'Зрубати 🪓',sub:st.hasAxe?'6 листя, 1 дерево, 3 кокоси':'спершу знайди сокиру',on:st.hasAxe},
+    {a:'chop',label:'Зрубати 🪓',sub:st.hasAxe?'6 листя, 3 дерева, 3 кокоси':'спершу знайди сокиру',on:st.hasAxe},
   ],clientX-rect.left,clientY-rect.top);return;}
   clearTask();freeCam=false;
   if(axe&&!axe.taken&&Math.hypot(axe.px-wx,axe.py-wy)<34){player.taskAxe=true;player.mtx=axe.px;player.mty=axe.py+14;marker.x=axe.px;marker.y=axe.py;marker.kind='go';}
